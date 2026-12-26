@@ -1,23 +1,23 @@
 {
-  "imagePath": "targets/flyer_luminance.jpg",
+  "imagePath": "targets/flyer_luminance.png",
   "metadata": null,
   "name": "flyer",
   "type": "PLANAR",
   "properties": {
     "left": 0,
-    "top": 200,
-    "width": 756,
-    "height": 1008,
+    "top": 400,
+    "width": 1512,
+    "height": 2016,
     "isRotated": false,
-    "originalWidth": 756,
-    "originalHeight": 1344
+    "originalWidth": 1512,
+    "originalHeight": 2688
   },
   "resources": {
-    "originalImage": "flyer_original.jpg",
-    "croppedImage": "flyer_cropped.jpg",
-    "thumbnailImage": "flyer_thumbnail.jpg",
-    "luminanceImage": "flyer_luminance.jpg"
+    "originalImage": "flyer_original.png",
+    "croppedImage": "flyer_cropped.png",
+    "thumbnailImage": "flyer_thumbnail.png",
+    "luminanceImage": "flyer_luminance.png"
   },
-  "created": 1798309098546,
-  "updated": 1798309098546
+  "created": 1798315320091,
+  "updated": 1798315320091
 }
