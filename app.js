@@ -25,6 +25,18 @@ let camara, modelo, desde = 0, separado = false;
 const partes = [], cables = [];
 $('#web').href = WEB;
 
+function crearMarca(numero) {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.beginPath(); g.arc(64, 64, 58, 0, 7); g.fillStyle = '#07182b'; g.fill();
+  g.lineWidth = 8; g.strokeStyle = '#fff'; g.stroke();
+  g.fillStyle = '#fff'; g.font = 'bold 66px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(numero, 64, 68);
+  const textura = new T.CanvasTexture(c); textura.colorSpace = T.SRGBColorSpace;
+  const marca = new T.Sprite(new T.SpriteMaterial({ map: textura, depthTest: false, toneMapped: false }));
+  marca.scale.setScalar(.11); marca.renderOrder = 10;
+  return marca;
+}
+
 new GLTFLoader().load('assets/pc.glb', (gltf) => {
   modelo = gltf.scene;
   const buscar = (n) => modelo.getObjectByName(T.PropertyBinding.sanitizeNodeName(n));
@@ -33,19 +45,18 @@ new GLTFLoader().load('assets/pc.glb', (gltf) => {
     const objs = nombres.map(buscar).filter(Boolean);
     if (!objs.length) return;
     const caja = new T.Box3(); objs.forEach((o) => caja.expandByObject(o));
-    const marca = new T.Object3D(); modelo.add(marca);
-    marca.position.copy(caja.getCenter(new T.Vector3())); marca.position.z = caja.max.z;
-    const boton = document.createElement('button');
-    boton.textContent = i + 1; boton.hidden = true; boton.setAttribute('aria-label', titulo);
-    boton.onclick = () => { $('#ficha h2').textContent = titulo; $('#ficha p').textContent = texto; $('#ficha').hidden = false; };
-    $('#puntos').append(boton);
+    const marca = crearMarca(i + 1); modelo.add(marca);
+    marca.position.copy(caja.getCenter(new T.Vector3())); marca.position.z = caja.max.z + .03;
+    if (i === 2) marca.position.y = caja.min.y;   // CPU y disipador quedan juntos: separa sus números
+    if (i === 3) marca.position.y = caja.max.y;
+    marca.userData = { titulo, texto };
     // desplazamiento hacia el frente, en coordenadas del padre de cada pieza
     const piezas = objs.map((o) => {
       const p = o.getWorldPosition(new T.Vector3());
       const fin = o.parent.worldToLocal(p.add(new T.Vector3(0, 0, salida)));
       return { o, ini: o.position.clone(), fin };
     });
-    partes.push({ marca, boton, piezas, z: marca.position.z, salida });
+    partes.push({ marca, piezas, z: marca.position.z, salida });
   });
   modelo.traverse((o) => { if (o.isMesh && /wire/.test(o.material.name)) cables.push(o); });
   giro.add(modelo);
@@ -110,15 +121,9 @@ const app = {
   },
   onUpdate: () => {
     if (!modelo) return;
-    camara.updateMatrixWorld();   // usa la posición de cámara de este mismo cuadro
-    const marco = canvas.getBoundingClientRect();
     for (const p of partes) {
       for (const { o, ini, fin } of p.piezas) o.position.lerp(separado ? fin : ini, .12);
       p.marca.position.z += (p.z + (separado ? p.salida : 0) - p.marca.position.z) * .12;
-      const v = p.marca.getWorldPosition(new T.Vector3()).project(camara);
-      p.boton.hidden = !ancla.visible || v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1 || Math.cos(giro.rotation.y) < .2;
-      p.boton.style.left = `${marco.left + (v.x + 1) / 2 * marco.width}px`;
-      p.boton.style.top = `${marco.top + (1 - v.y) / 2 * marco.height}px`;
     }
   },
   onException: (e) => {
@@ -170,6 +175,23 @@ canvas.addEventListener('pointermove', (e) => {
   const antes = dedos.size === 2 ? distancia() : 0;
   d.x = e.clientX; d.y = e.clientY;
   if (antes) ancla.scale.multiplyScalar(distancia() / antes);
+});
+// Un toque (sin arrastrar) sobre un número abre su explicación
+let toque = null;
+canvas.addEventListener('pointerdown', (e) => { toque = dedos.size === 1 ? { x: e.clientX, y: e.clientY } : null; });
+canvas.addEventListener('pointerup', (e) => {
+  if (!toque || !ancla.visible || Math.hypot(e.clientX - toque.x, e.clientY - toque.y) > 10) return;
+  const marco = canvas.getBoundingClientRect();
+  let elegida = null, menor = 36;
+  for (const { marca } of partes) {
+    const v = marca.getWorldPosition(new T.Vector3()).project(camara);
+    const d = Math.hypot(marco.left + (v.x + 1) / 2 * marco.width - e.clientX, marco.top + (1 - v.y) / 2 * marco.height - e.clientY);
+    if (v.z < 1 && d < menor) { menor = d; elegida = marca; }
+  }
+  if (!elegida) { $('#ficha').hidden = true; return; }
+  $('#ficha h2').textContent = elegida.userData.titulo;
+  $('#ficha p').textContent = elegida.userData.texto;
+  $('#ficha').hidden = false;
 });
 for (const t of ['pointerup', 'pointercancel', 'pointerleave']) canvas.addEventListener(t, (e) => dedos.delete(e.pointerId));
 
